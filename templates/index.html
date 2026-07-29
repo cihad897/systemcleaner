@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Cleaner & Scanner</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0a0e17;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: #141b2b;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #1e2a45;
+        }
+        header h1 { font-size: 1.8em; }
+        header h1 span { color: #ff6b6b; }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+        .btn:hover { transform: scale(1.05); }
+        .btn-scan {
+            background: linear-gradient(135deg, #00d4ff, #007bff);
+            color: white;
+        }
+        .btn-clean {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+        }
+        .btn-kill {
+            background: rgba(255, 82, 82, 0.2);
+            border: 1px solid #ff5252;
+            color: #ff5252;
+            padding: 5px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .scan-status {
+            text-align: center;
+            padding: 15px;
+            background: #1a2335;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .summary-card {
+            background: #141b2b;
+            border: 1px solid #1e2a45;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .summary-card .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+        .summary-card .label { color: #888; font-size: 0.9em; }
+        .red .number { color: #ff5252; }
+        .yellow .number { color: #ffd740; }
+        .green .number { color: #00e676; }
+        .blue .number { color: #00d4ff; }
+
+        .section {
+            background: #141b2b;
+            border: 1px solid #1e2a45;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .section h2 { margin-bottom: 15px; font-size: 1.1em; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #1e2a45;
+            font-size: 13px;
+        }
+        th { color: #888; font-weight: 600; font-size: 11px; text-transform: uppercase; }
+
+        .badge {
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 11px;
+        }
+        .badge-red { background: rgba(255,82,82,0.2); color: #ff5252; }
+        .badge-yellow { background: rgba(255,215,64,0.2); color: #ffd740; }
+        .badge-green { background: rgba(0,230,118,0.2); color: #00e676; }
+
+        .empty {
+            text-align: center;
+            padding: 30px;
+            color: #555;
+        }
+        .empty .emoji { font-size: 2.5em; margin-bottom: 10px; }
+
+        .news-ticker {
+            background: #1a2335;
+            border-radius: 8px;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            border-left: 4px solid #00d4ff;
+            font-size: 14px;
+            color: #8899aa;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #444;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛡️ <span>System</span> Cleaner</h1>
+            <div>
+                <button class="btn btn-scan" id="scanBtn" onclick="startScan()">🔍 Quick Scan</button>
+            </div>
+        </header>
+
+        <div class="scan-status" id="scanStatus">⏳ Scanning system...</div>
+
+        <div class="summary-grid" id="summaryGrid" style="display:none;">
+            <div class="summary-card red">
+                <div>⚠️</div>
+                <div class="number" id="suspiciousPorts">0</div>
+                <div class="label">Suspicious Ports</div>
+            </div>
+            <div class="summary-card yellow">
+                <div>🔧</div>
+                <div class="number" id="suspiciousProcs">0</div>
+                <div class="label">Suspicious Processes</div>
+            </div>
+            <div class="summary-card blue">
+                <div>🚀</div>
+                <div class="number" id="startupCount">0</div>
+                <div class="label">Startup Programs</div>
+            </div>
+            <div class="summary-card green">
+                <div>🗑️</div>
+                <div class="number" id="tempFiles">0</div>
+                <div class="label">Temp Files</div>
+            </div>
+        </div>
+
+        <div class="news-ticker" id="newsTicker" style="display:none;">
+            ✅ Scan complete! Review the results below.
+        </div>
+
+        <div class="section" id="portSection" style="display:none;">
+            <h2>🔌 Suspicious Ports (Potential RATs)</h2>
+            <div id="portList"></div>
+        </div>
+
+        <div class="section" id="processSection" style="display:none;">
+            <h2>⚠️ Suspicious Processes</h2>
+            <div id="processList"></div>
+        </div>
+
+        <div class="section" id="startupSection" style="display:none;">
+            <h2>🚀 Startup Programs</h2>
+            <div id="startupList"></div>
+        </div>
+
+        <div class="section" id="tempSection" style="display:none;">
+            <h2>🗑️ Temporary Files</h2>
+            <div id="tempInfo"></div>
+            <div style="margin-top:15px;">
+                <button class="btn btn-clean" id="cleanBtn" onclick="cleanTemp()">🧹 Clean Temp Files</button>
+            </div>
+        </div>
+
+        <footer>
+            Made with ❤️ by Cihad — Local security & maintenance tool
+        </footer>
+    </div>
+
+    <script>
+        async function startScan() {
+            document.getElementById('scanBtn').disabled = true;
+            document.getElementById('scanStatus').style.display = 'block';
+            document.getElementById('scanStatus').textContent = '⏳ Scanning system...';
+            
+            document.getElementById('summaryGrid').style.display = 'none';
+            document.getElementById('newsTicker').style.display = 'none';
+            document.getElementById('portSection').style.display = 'none';
+            document.getElementById('processSection').style.display = 'none';
+            document.getElementById('startupSection').style.display = 'none';
+            document.getElementById('tempSection').style.display = 'none';
+
+            try {
+                const res = await fetch('/api/scan');
+                const data = await res.json();
+
+                // Summary
+                document.getElementById('suspiciousPorts').textContent = data.suspicious_ports.length;
+                document.getElementById('suspiciousProcs').textContent = data.suspicious_processes.length;
+                document.getElementById('startupCount').textContent = data.startup_programs.length;
+                document.getElementById('tempFiles').textContent = data.temp_files.file_count + ' files (' + data.temp_files.total_size_mb + ' MB)';
+                document.getElementById('summaryGrid').style.display = 'grid';
+
+                // Suspicious Ports
+                const portDiv = document.getElementById('portList');
+                if (data.suspicious_ports.length > 0) {
+                    let html = '<table><tr><th>Port</th><th>Process</th><th>PID</th><th>Risk</th></tr>';
+                    data.suspicious_ports.forEach(p => {
+                        html += `<tr>
+                            <td><strong>${p.port}</strong></td>
+                            <td>${p.process}</td>
+                            <td>${p.pid}</td>
+                            <td><span class="badge badge-red">🔴 ${p.reason}</span></td>
+                        </tr>`;
+                    });
+                    html += '</table>';
+                    portDiv.innerHTML = html;
+                } else {
+                    portDiv.innerHTML = '<div class="empty"><div class="emoji">🔒</div>No suspicious ports found</div>';
+                }
+                document.getElementById('portSection').style.display = 'block';
+
+                // Suspicious Processes
+                const procDiv = document.getElementById('processList');
+                if (data.suspicious_processes.length > 0) {
+                    let html = '<table><tr><th>PID</th><th>Name</th><th>User</th><th>CPU</th><th>RAM</th><th>Action</th></tr>';
+                    data.suspicious_processes.forEach(p => {
+                        html += `<tr>
+                            <td>${p.pid}</td>
+                            <td>${p.name}</td>
+                            <td>${p.user || 'N/A'}</td>
+                            <td>${p.cpu}%</td>
+                            <td>${p.ram}%</td>
+                            <td><button class="btn-kill" onclick="killProc(${p.pid}, '${p.name}')">✕ Kill</button></td>
+                        </tr>`;
+                    });
+                    html += '</table>';
+                    procDiv.innerHTML = html;
+                } else {
+                    procDiv.innerHTML = '<div class="empty"><div class="emoji">✅</div>No suspicious processes found</div>';
+                }
+                document.getElementById('processSection').style.display = 'block';
+
+                // Startup Programs
+                const startupDiv = document.getElementById('startupList');
+                if (data.startup_programs.length > 0) {
+                    let html = '<table><tr><th>Name</th><th>Location</th><th>Modified</th></tr>';
+                    data.startup_programs.forEach(s => {
+                        html += `<tr><td>${s.name}</td><td style="font-size:11px;color:#888">${s.path}</td><td>${s.modified}</td></tr>`;
+                    });
+                    html += '</table>';
+                    startupDiv.innerHTML = html;
+                } else {
+                    startupDiv.innerHTML = '<div class="empty"><div class="emoji">✅</div>No startup programs found</div>';
+                }
+                document.getElementById('startupSection').style.display = 'block';
+
+                // Temp Files
+                const tempDiv = document.getElementById('tempInfo');
+                if (data.temp_files.file_count > 0) {
+                    tempDiv.innerHTML = `
+                        <div class="empty">
+                            <div class="emoji">🗑️</div>
+                            <div>Found <strong>${data.temp_files.file_count}</strong> temp files</div>
+                            <div>Total size: <strong>${data.temp_files.total_size_mb} MB</strong></div>
+                            <div style="font-size:0.8em;color:#555;margin-top:5px">Locations: ${data.temp_files.paths.join(', ')}</div>
+                        </div>
+                    `;
+                } else {
+                    tempDiv.innerHTML = '<div class="empty"><div class="emoji">✅</div>No temp files to clean</div>';
+                }
+                document.getElementById('tempSection').style.display = 'block';
+
+                document.getElementById('newsTicker').style.display = 'block';
+                document.getElementById('newsTicker').textContent = '✅ Scan complete! Check the results.';
+                document.getElementById('scanStatus').style.display = 'none';
+
+            } catch (err) {
+                document.getElementById('scanStatus').textContent = '❌ Error: ' + err.message;
+                document.getElementById('scanStatus').style.color = '#ff5252';
+            }
+
+            document.getElementById('scanBtn').disabled = false;
+        }
+
+        async function cleanTemp() {
+            document.getElementById('cleanBtn').disabled = true;
+            document.getElementById('cleanBtn').textContent = '⏳ Cleaning...';
+            
+            try {
+                const res = await fetch('/api/clean');
+                const data = await res.json();
+                alert(`✅ Cleaned ${data.deleted} items\n💾 Freed ${data.freed_mb} MB`);
+                startScan(); // Refresh results
+            } catch (err) {
+                alert('❌ Error: ' + err.message);
+            }
+            
+            document.getElementById('cleanBtn').disabled = false;
+            document.getElementById('cleanBtn').textContent = '🧹 Clean Temp Files';
+        }
+
+        async function killProc(pid, name) {
+            if (!confirm(`Kill process "${name}" (PID: ${pid})?`)) return;
+            
+            try {
+                const res = await fetch('/api/kill', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pid })
+                });
+                const data = await res.json();
+                if (data.status === 'killed') {
+                    alert(`✅ Process "${data.process}" terminated`);
+                    startScan();
+                } else {
+                    alert('❌ ' + data.message);
+                }
+            } catch (err) {
+                alert('❌ Error: ' + err.message);
+            }
+        }
+    </script>
+</body>
+</html>
